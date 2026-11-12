@@ -116,9 +116,9 @@ function ownerIds(...values: unknown[]): string[] {
 export interface ChangeFeedOptions {
   /**
    * Field holding the Discord ID of the user each record belongs to. Entries
-   * then carry the owner, so the dashboard can tell only that user (and the
-   * bot owner) about changes to private records. Query writes report it when
-   * their filter matches it by value.
+   * then carry the owner, so the dashboard can tell only that user (and
+   * whoever sees every record) about changes to private records. Query writes
+   * report it when their filter matches it by value.
    */
   ownerField?: string;
 }

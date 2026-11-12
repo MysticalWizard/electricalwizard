@@ -1,4 +1,5 @@
 import type { Model } from 'mongoose';
+import type { Role } from '../middleware/session.js';
 import { User } from '#/models/User.js';
 import { Guild } from '#/models/Guild.js';
 import { Bot } from '#/models/Bot.js';
@@ -15,20 +16,25 @@ export interface FieldDef {
   readOnly?: boolean;
   /** Holds a Discord ID; writes must be a snowflake. */
   snowflake?: boolean;
-  /**
-   * Shown to members only on their own record (the one whose owner field
-   * holds their ID); admins and the owner always see it.
-   */
-  memberHidden?: boolean;
 }
 
 export interface ModelDef {
   model: Model<unknown>;
   fields: FieldDef[];
+  /**
+   * Everyone but the bot owner sees only their own records (by `ownerField`)
+   * and may create or change only those.
+   */
   hasPrivacy?: boolean;
   /**
+   * Members see only their own records (by `ownerField`); admins and the bot
+   * owner see every record.
+   */
+  memberPrivate?: boolean;
+  /**
    * Field holding the Discord ID of the user a record belongs to. Used for
-   * `?mine=true` lists, and for privacy checks when `hasPrivacy` is set.
+   * `?mine=true` lists, and for privacy checks when `hasPrivacy` or
+   * `memberPrivate` is set.
    */
   ownerField?: string;
   ownerOnly?: boolean;
@@ -38,13 +44,14 @@ export interface ModelDef {
 export const modelRegistry: Record<string, ModelDef> = {
   users: {
     model: User as unknown as Model<unknown>,
+    // Holds real names, which in Discord only admins can look up (/user)
+    memberPrivate: true,
     ownerField: 'discordId',
     fields: [
       { name: '_id', type: 'string', readOnly: true },
       { name: 'discordId', type: 'string', required: true, readOnly: true },
       { name: 'username', type: 'string', required: true },
-      // Real names: in Discord only admins can look them up (/user)
-      { name: 'name', type: 'object', memberHidden: true },
+      { name: 'name', type: 'object' },
       { name: 'birthday', type: 'date' },
       { name: 'timezone', type: 'string' },
       { name: 'nicknameAnnounce', type: 'boolean' },
@@ -173,6 +180,17 @@ export const modelRegistry: Record<string, ModelDef> = {
  */
 export function getModelDef(name: string): ModelDef | undefined {
   return Object.hasOwn(modelRegistry, name) ? modelRegistry[name] : undefined;
+}
+
+/**
+ * Whether `role` sees every record of `def`, rather than only the ones whose
+ * owner field holds their ID.
+ */
+export function seesAllRecords(def: ModelDef, role: Role): boolean {
+  if (!def.ownerField) return true;
+  if (def.hasPrivacy) return role === 'owner';
+  if (def.memberPrivate) return role !== 'member';
+  return true;
 }
 
 const registryKeyByModelName = new Map(

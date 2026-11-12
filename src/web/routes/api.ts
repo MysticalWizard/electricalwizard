@@ -7,7 +7,12 @@ import { getTranslationCounts } from '#/services/translation.js';
 import { escapeRegex } from '#/utils/regex.js';
 import { requireAuth, type AuthEnv } from '../middleware/auth.js';
 import type { Session } from '../middleware/session.js';
-import { getModelDef, modelRegistry, type ModelDef } from '../utils/models.js';
+import {
+  getModelDef,
+  modelRegistry,
+  seesAllRecords,
+  type ModelDef,
+} from '../utils/models.js';
 
 const api = new Hono<AuthEnv>();
 
@@ -83,12 +88,13 @@ function canWrite(session: Session, modelName: string): boolean {
 }
 
 /**
- * Whether `session` sees every user's records in a private model. Only the
- * owner does: reminders and D-Days can hold text their user asked to get by
- * DM, so admins see only their own, like members.
+ * The owner field of `def` if `session` may see (and change) only their own
+ * records of it, else undefined. Reminders and D-Days can hold text their user
+ * asked to get by DM, so only the bot owner sees everyone's; users hold real
+ * names, so members see only their own.
  */
-function seesAllPrivate(session: Session): boolean {
-  return session.role === 'owner';
+function ownOnlyField(def: ModelDef, session: Session): string | undefined {
+  return seesAllRecords(def, session.role) ? undefined : def.ownerField;
 }
 
 /** The query filter limiting `def` to the records `session` may see. */
@@ -96,30 +102,8 @@ function privacyFilter(
   def: ModelDef,
   session: Session,
 ): Record<string, unknown> {
-  return def.hasPrivacy && def.ownerField && !seesAllPrivate(session)
-    ? { [def.ownerField]: session.userId }
-    : {};
-}
-
-/** Fields of `def` that `session` sees only on their own records. */
-function hiddenFields(def: ModelDef, session: Session): string[] {
-  if (session.role !== 'member') return [];
-  return def.fields.filter((f) => f.memberHidden).map((f) => f.name);
-}
-
-/** `doc` without the fields `session` may not see on it. */
-function withoutHidden<T>(def: ModelDef, session: Session, doc: T): T {
-  const hidden = hiddenFields(def, session);
-  const record = doc as Record<string, unknown>;
-  if (
-    hidden.length === 0 ||
-    (def.ownerField && record[def.ownerField] === session.userId)
-  ) {
-    return doc;
-  }
-  const visible = { ...record };
-  for (const name of hidden) delete visible[name];
-  return visible as T;
+  const field = ownOnlyField(def, session);
+  return field ? { [field]: session.userId } : {};
 }
 
 const MAX_SEARCH_LENGTH = 100;
@@ -144,7 +128,9 @@ api.get('/models', (c) => {
 
 api.get('/stats', async (c) => {
   const session = c.get('session');
-  const ownerFilter = seesAllPrivate(session) ? {} : { userId: session.userId };
+  // Reminders and D-Days are private: only the bot owner sees everyone's
+  const ownerFilter =
+    session.role === 'owner' ? {} : { userId: session.userId };
 
   const entries = Object.entries(modelRegistry);
   const [counts, activeReminders, activeDdays] = await Promise.all([
@@ -191,18 +177,12 @@ api.get('/activity', async (c) => {
 
   const perModel = await Promise.all(
     Object.entries(modelRegistry).map(async ([name, def]) => {
-      const projection = def.ownerField
-        ? { ...ACTIVITY_PROJECTION, [def.ownerField]: 1 }
-        : ACTIVITY_PROJECTION;
       const docs = await def.model
-        .find(privacyFilter(def, session), projection)
+        .find(privacyFilter(def, session), ACTIVITY_PROJECTION)
         .sort({ updatedAt: -1 })
         .limit(5)
         .lean();
-      return docs.map((doc) => ({
-        model: name,
-        doc: withoutHidden(def, session, doc),
-      }));
+      return docs.map((doc) => ({ model: name, doc }));
     }),
   );
   const items = perModel.flat();
@@ -292,11 +272,7 @@ api.get('/:model', async (c) => {
   const limit = Math.min(positiveInt(c.req.query('limit'), 25), 100);
   // Each term is an unanchored regex over every string field
   const search = (c.req.query('search') ?? '').slice(0, MAX_SEARCH_LENGTH);
-  // Sorting by a hidden field would reveal its order
-  const hidden = hiddenFields(def, session);
-  const validFields = new Set(
-    def.fields.map((f) => f.name).filter((name) => !hidden.includes(name)),
-  );
+  const validFields = new Set(def.fields.map((f) => f.name));
   const requestedSort = c.req.query('sortField') ?? 'createdAt';
   const sortField = validFields.has(requestedSort)
     ? requestedSort
@@ -345,7 +321,7 @@ api.get('/:model', async (c) => {
   ]);
 
   return c.json({
-    docs: docs.map((doc) => withoutHidden(def, session, doc)),
+    docs,
     total,
     page,
     limit,
@@ -365,7 +341,7 @@ api.get('/:model/:id', async (c) => {
     .lean();
   if (!doc) return c.json({ error: 'Not found' }, 404);
 
-  return c.json(withoutHidden(def, session, doc));
+  return c.json(doc);
 });
 
 api.post('/:model', async (c) => {
@@ -392,11 +368,10 @@ api.post('/:model', async (c) => {
     filtered.guildId = config.guildId;
   }
 
-  // Only the owner may create a private record for someone else; for anyone
-  // else it belongs to them
-  if (def.hasPrivacy && def.ownerField && !seesAllPrivate(session)) {
-    filtered[def.ownerField] = session.userId;
-  }
+  // Only those who see every record may create one for someone else; for
+  // anyone else it belongs to them
+  const ownField = ownOnlyField(def, session);
+  if (ownField) filtered[ownField] = session.userId;
 
   const doc = await def.model.create(filtered);
   return c.json(doc, 201);
@@ -412,11 +387,12 @@ api.put('/:model/:id', async (c) => {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
-  // Ownership check for models with privacy
-  if (def.hasPrivacy && def.ownerField && !seesAllPrivate(session)) {
+  // Ownership check for records the user may only see if they're theirs
+  const ownField = ownOnlyField(def, session);
+  if (ownField) {
     const existing = await def.model.findById(c.req.param('id')).lean();
     if (!existing) return c.json({ error: 'Not found' }, 404);
-    const ownerValue = (existing as Record<string, unknown>)[def.ownerField];
+    const ownerValue = (existing as Record<string, unknown>)[ownField];
     if (ownerValue !== session.userId) {
       return c.json({ error: 'Forbidden' }, 403);
     }
@@ -427,10 +403,8 @@ api.put('/:model/:id', async (c) => {
   if (!sanitize(body)) return c.json({ error: 'Invalid input' }, 400);
 
   const filtered = filterFields(modelName, body);
-  // Only the owner may hand a private record to someone else
-  if (def.hasPrivacy && def.ownerField && !seesAllPrivate(session)) {
-    delete filtered[def.ownerField];
-  }
+  // Nor may they hand it to someone else
+  if (ownField) delete filtered[ownField];
   const badId = invalidIdField(modelName, filtered);
   if (badId) return c.json({ error: `${badId} must be a Discord ID` }, 400);
 
@@ -454,11 +428,12 @@ api.delete('/:model/:id', async (c) => {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
-  // Ownership check for models with privacy
-  if (def.hasPrivacy && def.ownerField && !seesAllPrivate(session)) {
+  // Ownership check for records the user may only see if they're theirs
+  const ownField = ownOnlyField(def, session);
+  if (ownField) {
     const existing = await def.model.findById(c.req.param('id')).lean();
     if (!existing) return c.json({ error: 'Not found' }, 404);
-    const ownerValue = (existing as Record<string, unknown>)[def.ownerField];
+    const ownerValue = (existing as Record<string, unknown>)[ownField];
     if (ownerValue !== session.userId) {
       return c.json({ error: 'Forbidden' }, 403);
     }

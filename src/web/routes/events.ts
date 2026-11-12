@@ -7,7 +7,7 @@ import {
   type Session,
 } from '../middleware/session.js';
 import { eventBus, type DbChangeEvent } from '../utils/eventBus.js';
-import { getModelDef } from '../utils/models.js';
+import { getModelDef, seesAllRecords } from '../utils/models.js';
 
 const HEARTBEAT_MS = 30_000;
 // Plenty for one stream per open tab, while bounding what one user can hold
@@ -19,16 +19,17 @@ const openStreams = new Map<string, number>();
 /**
  * The event as `session` may see it, or null if they shouldn't hear of it.
  * Changes to a private model's records go only to the users who own them and
- * to the bot owner, who can see every record (as in routes/api.ts).
+ * to those who can see every record (as in routes/api.ts).
  */
 function visibleTo(
   session: Session,
   event: DbChangeEvent,
 ): DbChangeEvent | null {
   const { userIds, ...visible } = event;
+  const def = getModelDef(event.model);
   if (
-    !getModelDef(event.model)?.hasPrivacy ||
-    session.role === 'owner' ||
+    !def ||
+    seesAllRecords(def, session.role) ||
     userIds?.includes(session.userId)
   ) {
     return visible;

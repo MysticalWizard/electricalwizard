@@ -59,6 +59,6 @@ userSchema.index({ createdAt: -1 });
 // The dashboard's activity feed lists the most recently changed records
 userSchema.index({ updatedAt: -1 });
 
-userSchema.plugin(changeFeedPlugin);
+userSchema.plugin(changeFeedPlugin, { ownerField: 'discordId' });
 
 export const User = model<IUser>('User', userSchema);
