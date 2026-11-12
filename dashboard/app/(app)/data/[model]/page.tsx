@@ -147,7 +147,15 @@ function ModelView({ model }: { model: string }) {
   return (
     <>
       <div className="flex items-center justify-between mb-4">
-        <h1 className="text-xl font-bold capitalize">{model}</h1>
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-xl font-bold capitalize">{model}</h1>
+          {data && (
+            <span className="text-sm text-muted-foreground">
+              {data.total.toLocaleString()}{' '}
+              {data.total === 1 ? 'result' : 'results'}
+            </span>
+          )}
+        </div>
         <div className="flex gap-3 items-center">
           <SearchInput value={search} onChange={handleSearch} />
           {canWrite && (
