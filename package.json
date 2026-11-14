@@ -48,11 +48,11 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.6",
+    "@hono/node-server": "^2.1.8",
     "chalk": "^6.0.1",
     "dayjs": "^1.11.23",
     "discord.js": "^14.28.1",
-    "hono": "^4.13.17",
+    "hono": "^4.13.18",
     "mongoose": "^9.12.1"
   },
   "devDependencies": {
@@ -66,7 +66,7 @@
     "globals": "^17.14.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.72.2"
