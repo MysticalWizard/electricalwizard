@@ -31,7 +31,26 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      contents: read
+      id-token: write # OIDC sign-in to AWS
+    env:
+      SG_ID: ${{ secrets.DEPLOY_SG_ID }}
     steps:
+      # Pinned to a commit: this job holds the deploy secrets.
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      # The security group only admits known IPs, so let this runner in for
+      # the duration of the deploy.
+      - name: Open SSH to this runner
+        id: open
+        run: |
+          ip=$(curl -fsS https://checkip.amazonaws.com)
+          echo "cidr=$ip/32" >> "$GITHUB_OUTPUT"
+          aws ec2 authorize-security-group-ingress --group-id "$SG_ID" \
+            --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$ip/32,Description=github-actions-deploy}]"
       - name: Configure SSH
         env:
           SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -45,4 +64,11 @@ jobs:
       - name: Deploy
         env:
           DEPLOY_TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-        run: ssh -o BatchMode=yes "$DEPLOY_TARGET"
+        run: ssh -o BatchMode=yes -o ConnectTimeout=30 "$DEPLOY_TARGET"
+      - name: Close SSH to this runner
+        if: always() && steps.open.outcome == 'success'
+        env:
+          CIDR: ${{ steps.open.outputs.cidr }}
+        run: |
+          aws ec2 revoke-security-group-ingress --group-id "$SG_ID" \
+            --protocol tcp --port 22 --cidr "$CIDR"
