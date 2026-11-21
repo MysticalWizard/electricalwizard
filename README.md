@@ -1,5 +1,7 @@
 # ElectricalWizard
 
+[![Deploy](https://github.com/MysticalWizard/electricalwizard/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/MysticalWizard/electricalwizard/actions/workflows/deploy.yml)
+
 A Discord bot secretary for a small private server with friends — the n-th circle of hell. Built with TypeScript, Discord.js v14, and MongoDB, with a Next.js web dashboard.
 
 ## Features
