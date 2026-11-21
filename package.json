@@ -13,7 +13,7 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": ">=24.14.0",
+      "version": "26.13.1",
       "onFail": "error"
     }
   },
@@ -36,7 +36,6 @@
     "pm2:restart": "pm2 restart ecosystem.config.cjs",
     "pm2:logs": "pm2 logs ecosystem.config.cjs",
     "pm2:delete": "pm2 delete ecosystem.config.cjs",
-    "deploy": "node dist/deploy.js",
     "deploy:dev": "tsx --conditions=development src/deploy.ts",
     "db:backup": "bash scripts/backup-db.sh",
     "db:export": "bash scripts/export-db.sh",
@@ -48,28 +47,28 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.8",
+    "@hono/node-server": "^2.1.11",
     "chalk": "^6.0.1",
     "dayjs": "^1.11.23",
     "discord.js": "^14.28.1",
-    "hono": "^4.13.18",
-    "mongoose": "^9.12.1"
+    "hono": "^4.13.19",
+    "mongoose": "^9.12.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.2",
     "@typescript/native": "npm:typescript@^7.0.2",
     "concurrently": "^10.0.7",
-    "eslint": "^10.14.0",
+    "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-import-x": "^4.18.1",
     "globals": "^17.14.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
+    "lint-staged": "^17.6.1",
     "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.72.2"
+    "typescript-eslint": "^8.73.0"
   },
   "lint-staged": {
     "*.{ts,mjs}": "eslint --fix",
