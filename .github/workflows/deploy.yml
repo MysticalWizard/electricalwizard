@@ -59,6 +59,10 @@ jobs:
           fi
 
           ip=$(curl -fsS https://checkip.amazonaws.com)
+          if [[ ! $ip =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+            echo "Unexpected runner IP: $ip" >&2
+            exit 1
+          fi
           echo "cidr=$ip/32" >> "$GITHUB_OUTPUT"
           aws ec2 authorize-security-group-ingress --group-id "$SG_ID" \
             --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$ip/32,Description=github-actions-deploy}]"
@@ -71,11 +75,12 @@ jobs:
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519
-      # The server's authorized_keys pins this key to scripts/deploy.sh.
+      # The server's authorized_keys pins this key to scripts/deploy.sh, which
+      # receives the commit that passed `check` as the ssh command.
       - name: Deploy
         env:
           DEPLOY_TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-        run: ssh -o BatchMode=yes -o ConnectTimeout=30 "$DEPLOY_TARGET"
+        run: ssh -o BatchMode=yes -o ConnectTimeout=30 "$DEPLOY_TARGET" "$GITHUB_SHA"
       - name: Close SSH to this runner
         # Also runs if authorize errored, since the rule may exist anyway.
         if: always() && steps.open.outputs.cidr != ''
