@@ -26,7 +26,7 @@ A Discord bot secretary for a small private server with friends — the n-th cir
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) v24.14+ (required for `#/` subpath imports; pnpm refuses to run on older versions)
+- [Node.js](https://nodejs.org/) v26+
 - [pnpm](https://pnpm.io/)
 - [MongoDB](https://www.mongodb.com/)
 - A [Discord application](https://discord.com/developers/applications) with a bot token
