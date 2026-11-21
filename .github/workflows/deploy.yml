@@ -47,6 +47,17 @@ jobs:
       - name: Open SSH to this runner
         id: open
         run: |
+          # Drop rules left behind by runs that died before closing them.
+          # Deploys never overlap, so none of these belong to a live run.
+          stale=$(aws ec2 describe-security-group-rules \
+            --filters "Name=group-id,Values=$SG_ID" \
+            --query "SecurityGroupRules[?Description=='github-actions-deploy'].SecurityGroupRuleId" \
+            --output text)
+          if [[ -n $stale ]]; then
+            # shellcheck disable=SC2086 # split the IDs into separate arguments
+            aws ec2 revoke-security-group-ingress --group-id "$SG_ID" --security-group-rule-ids $stale
+          fi
+
           ip=$(curl -fsS https://checkip.amazonaws.com)
           echo "cidr=$ip/32" >> "$GITHUB_OUTPUT"
           aws ec2 authorize-security-group-ingress --group-id "$SG_ID" \
@@ -66,9 +77,11 @@ jobs:
           DEPLOY_TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
         run: ssh -o BatchMode=yes -o ConnectTimeout=30 "$DEPLOY_TARGET"
       - name: Close SSH to this runner
-        if: always() && steps.open.outcome == 'success'
+        # Also runs if authorize errored, since the rule may exist anyway.
+        if: always() && steps.open.outputs.cidr != ''
         env:
           CIDR: ${{ steps.open.outputs.cidr }}
         run: |
           aws ec2 revoke-security-group-ingress --group-id "$SG_ID" \
-            --protocol tcp --port 22 --cidr "$CIDR"
+            --protocol tcp --port 22 --cidr "$CIDR" ||
+            echo '::warning::Could not remove the SSH rule; the next deploy will sweep it.'
