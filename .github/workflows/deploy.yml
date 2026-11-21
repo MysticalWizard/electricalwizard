@@ -44,5 +44,5 @@ jobs:
       # The server's authorized_keys pins this key to scripts/deploy.sh.
       - name: Deploy
         env:
-          DEPLOY_TARGET: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
         run: ssh -o BatchMode=yes "$DEPLOY_TARGET"
