@@ -13,7 +13,7 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "26.13.1",
+      "version": "26.15.0",
       "onFail": "error"
     }
   },
@@ -51,28 +51,28 @@
     "chalk": "^6.0.1",
     "dayjs": "^1.11.23",
     "discord.js": "^14.28.1",
-    "hono": "^4.13.23",
-    "mongoose": "^9.13.1"
+    "hono": "^5.0.1",
+    "mongoose": "^9.13.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@typescript/native": "npm:typescript@^7.0.2",
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
-    "eslint-plugin-import-x": "^4.18.1",
-    "globals": "^17.14.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-import-x": "^4.19.1",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.3",
-    "prettier": "^3.10.1",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.75.0"
   },
   "lint-staged": {
     "*.{ts,mjs}": "eslint --fix",
     "*.{ts,mjs,json,md}": "prettier --write"
   },
-  "packageManager": "pnpm@12.25.1+sha512.a6c677d7034d3d79af136f33db33cd6d4133d73fa565a06bd64a8f096d2537dd87a08d68e18ff377771ff51c18e2ec31be03b44670eb19e241890eae3aed016a"
+  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871"
 }
