@@ -13,6 +13,7 @@ A Discord bot secretary for a small private server with friends — the n-th cir
 - Nickname detection and automatic mentioning
 - Scheduled reminders with timezone support
 - Message translation (reply with `translate`/`tr`/`tl`)
+- Voice channel join, leave and mute, leaving on its own once the channel empties
 - Web dashboard for analytics and data management
 - Per-guild persistent storage
 
@@ -21,7 +22,7 @@ A Discord bot secretary for a small private server with friends — the n-th cir
 - pnpm monorepo: the bot, the web dashboard, and a shared types package
 - Strict TypeScript with ESM
 - Clear separation between Discord I/O and business logic
-- Services hold the business logic; only the scheduler talks to Discord directly
+- Services hold the business logic; only the scheduler and voice talk to Discord directly
 - MongoDB schema design favors per-guild isolation
 - The dashboard talks to a Hono API (REST + SSE) that runs as its own process, separate from the bot
 - Writes from either process are recorded in a capped MongoDB collection (`changefeed`), which the API follows to push live updates to the dashboard
