@@ -37,6 +37,7 @@ export const command: SlashCommand = {
           { name: 'Listening', value: String(BotActivityType.Listening) },
           { name: 'Watching', value: String(BotActivityType.Watching) },
           { name: 'Competing', value: String(BotActivityType.Competing) },
+          { name: 'Custom', value: String(BotActivityType.Custom) },
         ),
     )
     .addStringOption((option) =>
